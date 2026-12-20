@@ -10,10 +10,15 @@ dotenv.config();
 const app = express();
 const httpServer = createServer(app);
 
+const allowedOrigins = [
+  "http://localhost:3000",
+  process.env.FRONTEND_URL,
+].filter(Boolean);
+
 // Middleware
 app.use(
   cors({
-    origin: "http://localhost:3000",
+    origin: allowedOrigins,
     methods: ["GET", "POST"],
   })
 );
@@ -23,7 +28,7 @@ app.use(express.json());
 // Socket.IO configuration
 const io = new Server(httpServer, {
   cors: {
-    origin: "http://localhost:3000",
+    origin: allowedOrigins,
     methods: ["GET", "POST"],
   },
 });
@@ -31,6 +36,59 @@ const io = new Server(httpServer, {
 // Backend home route
 app.get("/", (req, res) => {
   res.send("Mentor-Student Platform Backend is Running!");
+});
+// Code execution API
+app.post("/api/execute", async (req, res) => {
+  try {
+const { source_code, language_id, stdin = "" } = req.body;
+    if (
+      typeof source_code !== "string" ||
+      !Number.isInteger(language_id)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid code or language.",
+      });
+    }
+
+    const response = await fetch(
+      `${process.env.JUDGE0_API_URL}/submissions?base64_encoded=false&wait=true`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+  source_code,
+  language_id,
+  stdin,
+}),
+      }
+    );
+
+    const result = await response.json();
+
+    if (!response.ok) {
+      return res.status(response.status).json({
+        success: false,
+        message: result.message || "Code execution failed.",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      output: result.stdout || "",
+      error: result.stderr || result.compile_output || "",
+      status: result.status?.description || "Unknown",
+    });
+  } catch (error) {
+    console.error("Code execution error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to execute code.",
+    });
+  }
 });
 
 // Backend health check
