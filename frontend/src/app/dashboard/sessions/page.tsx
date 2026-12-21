@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 
 type Session = {
   id: string;
+  title: string;
   mentor_id: string;
   student_id: string | null;
   scheduled_at: string;
@@ -368,6 +369,9 @@ return;
                   key={session.id}
                   className="rounded-lg border border-gray-200 p-4"
                 >
+                  <h3 className="mb-3 text-lg font-bold text-gray-900">
+  {session.title || "Untitled Session"}
+</h3>
                   <p className="mb-2 font-medium text-gray-900">
                     Session Date:{" "}
                     {new Date(
@@ -375,20 +379,7 @@ return;
                     ).toLocaleString()}
                   </p>
 
-                  <p className="mb-4">
-                    Status:{" "}
-                    <span className="font-semibold capitalize">
-                      {session.status}
-                    </span>
-                  </p>
-
-                  {session.student_id && role === "mentor" && (
-                    <p className="mb-3 text-sm text-gray-600">
-                      Student has joined this session.
-                    </p>
-                  )}
-
-                  {role === "mentor" &&
+                                                  {role === "mentor" &&
                     session.status !== "completed" && (
                       <div className="flex flex-wrap gap-3">
                         <button
