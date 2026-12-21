@@ -68,10 +68,18 @@ mentor-student-platform/
 |   |-- src/
 |   |-- package.json
 |
+|-- docs/
+|   |-- architecture diagram.md
+|   |-- er.erdiagram.md
+|
 |-- .gitignore
 |-- README.md
 ```
 
+## Project Documentation
+
+- [Architecture Diagram](docs/architecture%20diagram.md)
+- [Database ER Diagram](docs/er.erdiagram.md)
 ## Live Application
 
 - **Frontend:** https://mentor-student-platform-black.vercel.app
