@@ -38,7 +38,8 @@ app.get("/", (req, res) => {
   res.send("Mentor-Student Platform Backend is Running!");
 });
 
-// Code execution API
+
+// Code execution API - JDoodle
 app.post("/api/execute", async (req, res) => {
   try {
     const { source_code, language_id, stdin = "" } = req.body;
@@ -53,27 +54,49 @@ app.post("/api/execute", async (req, res) => {
       });
     }
 
-    const judge0Url = process.env.JUDGE0_API_URL;
+    const clientId = process.env.JDOODLE_CLIENT_ID;
+    const clientSecret = process.env.JDOODLE_CLIENT_SECRET;
 
-    if (!judge0Url) {
+    if (!clientId || !clientSecret) {
       return res.status(500).json({
         success: false,
-        message: "Code execution service is not configured.",
+        message: "JDoodle credentials are not configured.",
+      });
+    }
+
+    // Map existing frontend language IDs to JDoodle
+    const languages = {
+      63: { language: "nodejs", versionIndex: "7" },
+      74: { language: "typescript", versionIndex: "1" },
+      71: { language: "python3", versionIndex: "6" },
+      62: { language: "java", versionIndex: "6" },
+      50: { language: "c", versionIndex: "7" },
+      54: { language: "cpp", versionIndex: "7" },
+    };
+
+    const selectedLanguage = languages[language_id];
+
+    if (!selectedLanguage) {
+      return res.status(400).json({
+        success: false,
+        message: "Unsupported programming language.",
       });
     }
 
     const response = await fetch(
-      `${judge0Url}/submissions?base64_encoded=false&wait=true`,
+      "https://api.jdoodle.com/v1/execute",
       {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Accept: "application/json",
         },
         body: JSON.stringify({
-          source_code,
-          language_id,
+          clientId,
+          clientSecret,
+          script: source_code,
           stdin,
+          language: selectedLanguage.language,
+          versionIndex: selectedLanguage.versionIndex,
         }),
         signal: AbortSignal.timeout(30000),
       }
@@ -87,41 +110,39 @@ app.post("/api/execute", async (req, res) => {
       result = JSON.parse(responseText);
     } catch {
       console.error(
-        "Judge0 returned a non-JSON response:",
+        "JDoodle returned non-JSON response:",
         response.status,
         responseText.slice(0, 300)
       );
 
       return res.status(502).json({
         success: false,
-        message:
-          "Code execution service is temporarily unavailable. Please try again later.",
+        message: "JDoodle service returned an invalid response.",
       });
     }
 
-    if (!response.ok) {
-      console.error("Judge0 API error:", response.status, result);
+    if (!response.ok || result.statusCode !== 200) {
+      console.error("JDoodle API error:", response.status, result);
 
       return res.status(502).json({
         success: false,
-        message:
-          result.message || "Code execution service failed.",
+        message: result.error || "Code execution failed.",
       });
     }
 
     return res.status(200).json({
       success: true,
-      output: result.stdout || "",
-      error: result.stderr || result.compile_output || "",
-      status: result.status?.description || "Unknown",
+      output: result.output || result.error || "",
+      error: "",
+      status: "Executed",
     });
+
   } catch (error) {
-    console.error("Code execution error:", error);
+    console.error("JDoodle execution error:", error);
 
     return res.status(500).json({
       success: false,
-      message:
-        "Unable to connect to the code execution service.",
+      message: "Unable to connect to JDoodle.",
     });
   }
 });
