@@ -37,10 +37,12 @@ const io = new Server(httpServer, {
 app.get("/", (req, res) => {
   res.send("Mentor-Student Platform Backend is Running!");
 });
+
 // Code execution API
 app.post("/api/execute", async (req, res) => {
   try {
-const { source_code, language_id, stdin = "" } = req.body;
+    const { source_code, language_id, stdin = "" } = req.body;
+
     if (
       typeof source_code !== "string" ||
       !Number.isInteger(language_id)
@@ -51,27 +53,59 @@ const { source_code, language_id, stdin = "" } = req.body;
       });
     }
 
+    const judge0Url = process.env.JUDGE0_API_URL;
+
+    if (!judge0Url) {
+      return res.status(500).json({
+        success: false,
+        message: "Code execution service is not configured.",
+      });
+    }
+
     const response = await fetch(
-      `${process.env.JUDGE0_API_URL}/submissions?base64_encoded=false&wait=true`,
+      `${judge0Url}/submissions?base64_encoded=false&wait=true`,
       {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
+          Accept: "application/json",
         },
         body: JSON.stringify({
-  source_code,
-  language_id,
-  stdin,
-}),
+          source_code,
+          language_id,
+          stdin,
+        }),
+        signal: AbortSignal.timeout(30000),
       }
     );
 
-    const result = await response.json();
+    const responseText = await response.text();
+
+    let result;
+
+    try {
+      result = JSON.parse(responseText);
+    } catch {
+      console.error(
+        "Judge0 returned a non-JSON response:",
+        response.status,
+        responseText.slice(0, 300)
+      );
+
+      return res.status(502).json({
+        success: false,
+        message:
+          "Code execution service is temporarily unavailable. Please try again later.",
+      });
+    }
 
     if (!response.ok) {
-      return res.status(response.status).json({
+      console.error("Judge0 API error:", response.status, result);
+
+      return res.status(502).json({
         success: false,
-        message: result.message || "Code execution failed.",
+        message:
+          result.message || "Code execution service failed.",
       });
     }
 
@@ -86,7 +120,8 @@ const { source_code, language_id, stdin = "" } = req.body;
 
     return res.status(500).json({
       success: false,
-      message: "Unable to execute code.",
+      message:
+        "Unable to connect to the code execution service.",
     });
   }
 });
