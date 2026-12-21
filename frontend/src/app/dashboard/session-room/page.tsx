@@ -1052,7 +1052,7 @@ async function runCode() {
   void publishOutput("Executing code...");
 
   try {
-    const response = await fetch("http://localhost:5000/api/execute", {
+    const response = await fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL}/api/execute`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
